@@ -1,14 +1,8 @@
 "use client"
 
+import Image from "next/image"
 import Script from "next/script"
 import { useEffect, useRef, useState } from "react"
-
-import {
-  Progress,
-  ProgressLabel,
-  ProgressValue,
-} from "@/components/ui/progress"
-import { Spinner } from "@/components/ui/spinner"
 
 type UnityInstance = {
   Quit: () => Promise<void>
@@ -105,6 +99,10 @@ export default function Page() {
     }
   }, [loaderReady])
 
+  // Unity's native progress stops at 90% while it prepares; a turning text ring stands in from there.
+  const preparing = progress >= 0.9
+  const percent = Math.round(progress * 100)
+
   return (
     <main
       aria-busy={!gameReady && !loadingFailed}
@@ -123,21 +121,59 @@ export default function Page() {
             <p role="alert" className="text-center text-sm text-destructive">
               Unable to start Penguise. Please reload the page and try again.
             </p>
-          ) : progress >= 0.9 ? (
-            <div role="status" className="flex items-center gap-3 text-sm">
-              <Spinner aria-hidden="true" />
-              <span>Preparing game…</span>
-            </div>
           ) : (
-            <Progress
-              value={Math.round(progress * 100)}
-              className="w-full max-w-xs"
-            >
-              <ProgressLabel aria-live="polite">
-                Loading Penguise…
-              </ProgressLabel>
-              <ProgressValue />
-            </Progress>
+            <div className="relative size-(--wheel) [--wheel:min(80vmin,560px)]">
+              <Image
+                src="/wheel.webp"
+                alt=""
+                width={1024}
+                height={1024}
+                sizes="min(80vmin, 560px)"
+                preload
+                className="size-full select-none"
+                draggable={false}
+              />
+              {/* The wheel's transparent hole is 18% of the image, centred. */}
+              <div className="absolute inset-0 grid place-items-center">
+                {preparing ? (
+                  <div role="status" className="size-[calc(var(--wheel)*0.17)]">
+                    <span className="sr-only">Preparing game…</span>
+                    {/* A full ring of text turning clockwise, the way it reads; the length leaves a word gap where it closes. */}
+                    <svg
+                      viewBox="0 0 100 100"
+                      aria-hidden="true"
+                      className="size-full animate-[spin_8s_linear_infinite] motion-reduce:animate-none"
+                    >
+                      <path
+                        id="preparing-ring"
+                        d="M50,16 a34,34 0 1,1 0,68 a34,34 0 1,1 0,-68"
+                        fill="none"
+                      />
+                      <text fill="currentColor" fontSize="18" fontWeight="700">
+                        <textPath
+                          href="#preparing-ring"
+                          textLength="199"
+                          lengthAdjust="spacing"
+                        >
+                          PREPARING GAME
+                        </textPath>
+                      </text>
+                    </svg>
+                  </div>
+                ) : (
+                  <span
+                    role="progressbar"
+                    aria-label="Loading Penguise"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    className="text-[calc(var(--wheel)*0.055)] font-bold tabular-nums"
+                  >
+                    {percent}%
+                  </span>
+                )}
+              </div>
+            </div>
           )}
         </div>
       )}
